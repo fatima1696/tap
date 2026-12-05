@@ -1,0 +1,137 @@
+# Copy to .github/workflows/render-tap-video.yml (GitHub skips hidden folders on upload, so do it by hand).
+# Run from the Actions tab. First run with frames = 0-150, then a middle slice (600-750), then "all".
+#
+# Assumptions about your project (edit the marked lines if yours differ):
+#   - Remotion entry is src/index.ts and the composition id is the `composition` input
+#   - scripts/build-script-json.mjs, scripts/retime.mjs, scripts/make_music.py exist (from the guide's project map)
+#   - retime.mjs takes: <script.json> <captions.json>   <- ASSUMED, check its usage line
+name: Render tap water video
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition: { description: "Remotion composition id", default: "TapWater", required: true }
+      frames:      { description: "Frame range (0-150) or all", default: "0-150", required: true }
+      scale:       { description: "Render scale (0.5 for quick tests)", default: "1", required: true }
+      voice:
+        description: "Narration source"
+        type: choice
+        default: edge-tts
+        options: [edge-tts, elevenlabs, upload]
+      voice_name:  { description: "edge-tts voice", default: "en-US-AndrewNeural" }
+      rate:        { description: "edge-tts speaking rate, e.g. +0% or -5%", default: "+0%" }
+
+env:
+  PLAN: src/data/tapwater.plan.json
+  DATA: src/data/tapwater.json
+  MIN_SEC: "28"     # narration length sanity check for this 12-sentence tap-water script
+  MAX_SEC: "46"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+
+      - name: Install system and node dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2
+          npm install --no-audit --no-fund
+          npx remotion browser ensure
+
+      # ---------------------------------------------------------------- narration
+      - name: Narration (edge-tts)
+        if: inputs.voice == 'edge-tts'
+        run: |
+          pip install edge-tts
+          mkdir -p public
+          edge-tts --file script.txt --voice "${{ inputs.voice_name }}" --rate="${{ inputs.rate }}" --write-media public/voice_raw.mp3
+
+      - name: Narration (ElevenLabs)
+        if: inputs.voice == 'elevenlabs'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+        run: |
+          test -n "$ELEVENLABS_API_KEY" || { echo "::error::add ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID as repository secrets"; exit 1; }
+          node scripts/tts-elevenlabs.mjs script.txt public/voice_raw.mp3
+
+      - name: Narration (uploaded file)
+        if: inputs.voice == 'upload'
+        run: test -f public/voice_raw.mp3 || { echo "::error::commit your narration as public/voice_raw.mp3"; exit 1; }
+
+      - name: Trim silence and level the voice
+        run: |
+          ffmpeg -y -i public/voice_raw.mp3 \
+            -af "silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=1:stop_threshold=-45dB:stop_duration=0.6,loudnorm=I=-16:TP=-1.5:LRA=11" \
+            -ar 44100 -ac 1 public/voice.mp3
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 public/voice.mp3)
+          echo "VOICE_SEC=$D" >> "$GITHUB_ENV"
+          echo "Narration length: $D s"
+          python3 - <<PY
+          d=float("$D"); lo=float("$MIN_SEC"); hi=float("$MAX_SEC")
+          assert lo <= d <= hi, f"narration is {d:.1f}s, expected {lo:.0f}-{hi:.0f}s: check the voice/rate or the script"
+          PY
+
+      # ---------------------------------------------------------------- word timing -> scene timing
+      - name: Transcribe with Whisper (word timestamps)
+        run: |
+          pip install faster-whisper
+          python3 - <<'PY'
+          import json
+          from faster_whisper import WhisperModel
+          m = WhisperModel("base.en", compute_type="int8")
+          segs, _ = m.transcribe("public/voice.mp3", word_timestamps=True, language="en")
+          words = [{"text": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3)} for s in segs for w in s.words]
+          json.dump(words, open("public/captions.json", "w"))
+          print(len(words), "words")
+          PY
+
+      - name: Build script JSON and re-time scenes
+        run: |
+          SECS=$(python3 -c "import math;print(math.ceil(float('$VOICE_SEC')+1.0))")
+          node scripts/build-script-json.mjs script.txt "$PLAN" "$DATA" "$SECS"
+          node scripts/retime.mjs "$DATA" public/captions.json
+          cp "$DATA" src/data/script.json
+
+      # ---------------------------------------------------------------- music and effects
+      - name: Music bed, sound effects, cues
+        run: |
+          python3 scripts/make_music.py public/music/bed.mp3
+          python3 scripts/make_sfx_variants.py public/sfx
+          npx tsx scripts/make-cues-tap.ts "$DATA"
+          cp "$DATA" src/data/script.json
+          npx tsx scripts/selftest-tap.ts
+          npx tsx scripts/selftest-project.ts
+
+      # ---------------------------------------------------------------- render
+      - name: Render
+        run: |
+          mkdir -p out
+          ARGS="--gl=swangle --scale=${{ inputs.scale }} --concurrency=2"
+          if [ "${{ inputs.frames }}" != "all" ]; then ARGS="$ARGS --frames=${{ inputs.frames }}"; fi
+          npx remotion render src/index.ts "${{ inputs.composition }}" out/tapwater.mp4 $ARGS
+
+      - name: Check the MP4 has audible audio
+        run: |
+          ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 out/tapwater.mp4 | grep -q . \
+            || { echo "::error::no audio stream in the MP4"; exit 1; }
+          MEAN=$(ffmpeg -i out/tapwater.mp4 -af volumedetect -vn -f null - 2>&1 | grep mean_volume | sed 's/.*mean_volume: \(-\?[0-9.]*\) dB/\1/')
+          echo "mean volume: ${MEAN:-none} dB"
+          python3 -c "import sys; m=float('${MEAN:--99}'); sys.exit(0 if m > -50 else 1)" \
+            || { echo "::error::audio is silent (mean $MEAN dB): check public/voice.mp3 and meta.voiceFile"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tapwater-${{ github.run_number }}
+          path: |
+            out/tapwater.mp4
+            public/voice.mp3
+            ${{ env.DATA }}

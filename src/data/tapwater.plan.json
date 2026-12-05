@@ -1,0 +1,20 @@
+{
+  "meta": { "id": "tapwater", "family": "explainer", "fps": 30, "width": 720, "height": 1280, "durationSec": 38, "plaque": "" },
+  "accents": [ { "match": "water", "color": "#4cc9f0" }, { "match": "gravity", "color": "#fb7185" } ],
+  "scenes": [
+    { "id": "hook",    "component": "WaterHook",    "from": 0, "to": 0, "sentences": [0, 0] },
+    { "id": "tap",     "component": "WaterTap",     "from": 0, "to": 0, "sentences": [1, 2],  "xf": 0.3 },
+    { "id": "gravity", "component": "WaterGravity", "from": 0, "to": 0, "sentences": [3, 4],  "xf": 0.3 },
+    { "id": "flux",    "component": "WaterFlux",    "from": 0, "to": 0, "sentences": [5, 5],  "xf": 0.3 },
+    { "id": "door",    "component": "WaterDoor",    "from": 0, "to": 0, "sentences": [6, 8],  "xf": 0.3 },
+    { "id": "speed",   "component": "WaterSpeed",   "from": 0, "to": 0, "sentences": [9, 10], "xf": 0.3 },
+    { "id": "drops",   "component": "WaterDrops",   "from": 0, "to": 0, "sentences": [11, 11], "xf": 0.3 }
+  ],
+  "overlays": [
+    { "type": "title",  "from": 0, "to": 0, "sentence": 0, "sentenceEnd": 0, "line1": "WHY WATER STREAMS", "line2": "GET THINNER" },
+    { "type": "pill",   "from": 0, "to": 0, "sentence": 5, "offset": 1.2, "x": 0.5, "y": 0.22, "text": "Same flow rate" },
+    { "type": "number", "from": 0, "to": 0, "sentence": 9, "offset": 0.3, "x": 0.3, "y": 0.19, "text": "2×" },
+    { "type": "number", "from": 0, "to": 0, "sentence": 9, "offset": 1.6, "x": 0.7, "y": 0.19, "text": "½" },
+    { "type": "pill",   "from": 0, "to": 0, "sentence": 11, "offset": 0.6, "x": 0.5, "y": 0.22, "text": "Surface tension" }
+  ]
+}

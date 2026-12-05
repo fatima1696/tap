@@ -1,0 +1,12 @@
+A stream of water gets thinner as it falls.
+Look at a tap, and the stream is thick near the spout.
+Lower down, it is much narrower.
+Gravity pulls the water downward.
+Each part of the stream speeds up as it falls.
+The same amount of water must pass every point each second.
+Think of people walking through a doorway.
+If they walk faster, they can stand further apart, and the same number still pass.
+Water works the same way.
+Twice the speed means half the stream's cross-section.
+So the stream narrows.
+Lower still, surface tension pulls it into round drops.

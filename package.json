@@ -1,0 +1,29 @@
+{
+  "name": "tap-water-video",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts TapWater out/tapwater.mp4 --gl=angle",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx scripts/selftest-tap.ts && tsx scripts/selftest-project.ts",
+    "data": "node scripts/build-script-json.mjs script.txt src/data/tapwater.plan.json src/data/tapwater.json 38 && cp src/data/tapwater.json src/data/script.json"
+  },
+  "dependencies": {
+    "@react-three/fiber": "8.15.19",
+    "@remotion/google-fonts": "4.0.200",
+    "@remotion/three": "4.0.200",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "remotion": "4.0.200",
+    "@remotion/cli": "4.0.200",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@types/react": "18.2.48",
+    "@types/three": "0.160.0",
+    "tsx": "4.7.0",
+    "typescript": "5.3.3"
+  }
+}
